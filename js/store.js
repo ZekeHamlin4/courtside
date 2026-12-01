@@ -114,7 +114,7 @@
     const art = s('svg', { viewBox: '0 0 120 90', class: 'empty-art', 'aria-hidden': 'true' },
       s('rect', { x: 30, y: 8, width: 60, height: 38, rx: 3, fill: 'none', stroke: 'currentColor', 'stroke-width': 3 }),
       s('rect', { x: 48, y: 24, width: 24, height: 16, fill: 'none', stroke: 'currentColor', 'stroke-width': 2 }),
-      s('ellipse', { cx: 60, cy: 46, rx: 13, ry: 3.5, fill: 'none', stroke: '#ff6b1a', 'stroke-width': 3 }),
+      s('ellipse', { cx: 60, cy: 46, rx: 13, ry: 3.5, fill: 'none', stroke: '#3399ff', 'stroke-width': 3 }),
       s('path', { d: 'M48 47 L53 62 M72 47 L67 62 M55 48 L58 62 M65 48 L62 62 M52 56 H68', stroke: 'currentColor', 'stroke-width': 1.5, fill: 'none', opacity: 0.6 }),
       s('g', { class: 'empty-ball' },
         s('circle', { cx: 92, cy: 70, r: 13, fill: '#ff6b1a' }),
