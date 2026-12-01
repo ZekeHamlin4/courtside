@@ -246,7 +246,7 @@ a.list-item:hover { transform: translateX(3px); box-shadow: var(--shadow-lift); 
 .step-btn.add { border-style: dashed; color: var(--muted); background: transparent; }
 .tools { margin-bottom: 12px; min-height: 44px; }
 .court-wrap { max-width: 640px; margin: 0 auto; padding: 10px; background: #0b2a55; border-radius: 20px; box-shadow: var(--shadow-lift); }
-.court-svg.editor { touch-action: none; user-select: none; -webkit-user-select: none; cursor: crosshair; border-radius: 12px; }
+.court-svg.editor { touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: crosshair; border-radius: 12px; }
 .court-svg .player, .court-svg .handle { cursor: grab; }
 .legend { margin-top: 14px; color: var(--muted); background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 16px; }
 .legend summary { cursor: pointer; font-weight: 700; color: var(--text); }

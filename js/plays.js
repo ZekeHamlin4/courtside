@@ -206,10 +206,10 @@
 
   /* ---------- editor ---------- */
   const TOOLS = [
-    ['cut', 'Cut', 'Move a player without the ball'],
-    ['dribble', 'Dribble', 'Player with the ball dribbles'],
-    ['pass', 'Pass', 'Drag from the ball handler to a teammate'],
-    ['screen', 'Screen', 'Move to set a screen'],
+    ['cut', 'Cut', 'Cut: move a player without the ball'],
+    ['dribble', 'Dribble', 'Dribble: the player with the ball'],
+    ['pass', 'Pass', 'Pass: from the player with the ball to a teammate'],
+    ['screen', 'Screen', 'Screen: move a player to set a screen'],
   ];
 
   function editorView(view, id) {
@@ -238,7 +238,7 @@
         const st = CS.stepStart(play, 0);
         CS.drawScene(svg, play, { pos: st.pos, ballPos: st.holder ? ballOffset(st.pos[st.holder]) : null });
       } else {
-        CS.drawStep(svg, play, sel, { handles: true, preview, selected: drag && drag.kind === 'new' ? drag.player : null });
+        CS.drawStep(svg, play, sel, { handles: true, preview, selected: (drag && drag.kind === 'new' && drag.player) || pending });
       }
     }
 
@@ -257,7 +257,7 @@
     function drawTools() {
       toolBar.replaceChildren();
       if (sel === 'setup') {
-        hint.textContent = 'Drag players to their starting spots. Tap an offensive player to give them the ball.';
+        hint.textContent = 'Drag players to their starting spots. Tap a player to give them the ball. Then tap Step 1 to draw cuts and passes.';
         toolBar.append(h('label', { class: 'check' },
           h('input', { type: 'checkbox', checked: play.defense, onchange: (e) => { play.defense = e.target.checked; touch(); redraw(); } }),
           ' Show defense'));
@@ -266,7 +266,8 @@
       }
       noteWrap.style.display = '';
       noteBox.value = play.phases[sel].note || '';
-      hint.textContent = TOOLS.find((t) => t[0] === tool)[2] + '. Drag the orange dots to adjust where a player ends up.';
+      pending = null;
+      stepHint();
       toolBar.append(
         h('div', { class: 'seg' }, ...TOOLS.map(([k, l]) =>
           h('button', { class: 'seg-btn' + (tool === k ? ' on' : ''), onclick: () => { tool = k; drawTools(); } }, l))),
@@ -288,9 +289,11 @@
       redraw();
     }
 
-    /* pointer interaction */
+    /* pointer interaction: drag a player, or tap a player then tap where they go */
+    let pending = null; // player picked by a tap, waiting for the second tap
+
     const playerAt = (pt, positions, except) => {
-      let best = null, bd = 30;
+      let best = null, bd = 34;
       CS.activePlayers(play).forEach((p) => {
         if (p.id === except) return;
         const d = Math.hypot(positions[p.id].x - pt.x, positions[p.id].y - pt.y);
@@ -298,29 +301,90 @@
       });
       return best;
     };
+    const label = (pid) => (pid.startsWith('x') ? 'X' : '') + play.players.find((p) => p.id === pid).label;
+
+    function stepHint() {
+      if (sel === 'setup') return;
+      if (pending) {
+        hint.textContent = tool === 'pass'
+          ? 'Now tap the teammate who catches the pass.'
+          : 'Now tap where ' + label(pending) + ' goes. Tap ' + label(pending) + ' again to cancel.';
+      } else {
+        hint.textContent = TOOLS.find((t) => t[0] === tool)[2] + '. Drag, or tap the player then tap where they go.';
+      }
+    }
+
+    function addMove(pid, pt) {
+      const from = CS.stepStart(play, sel).pos[pid];
+      if (Math.hypot(pt.x - from.x, pt.y - from.y) <= 20) return false;
+      play.phases[sel].actions = play.phases[sel].actions.filter((a) => a.type === 'pass' || a.p !== pid);
+      play.phases[sel].actions.push({ type: tool, p: pid, x: Math.round(pt.x), y: Math.round(pt.y) });
+      touch();
+      return true;
+    }
+    function addPass(from, pt) {
+      const st = CS.stepStart(play, sel);
+      const end = CS.stepEnd(play, sel).pos;
+      const to = playerAt(pt, end, from) || playerAt(pt, st.pos, from);
+      if (!to || !to.startsWith('o')) {
+        CS.toast('Pass to a teammate (a numbered circle)');
+        return false;
+      }
+      play.phases[sel].actions = play.phases[sel].actions.filter((a) => a.type !== 'pass');
+      play.phases[sel].actions.push({ type: 'pass', from, to });
+      touch();
+      return true;
+    }
+
+    function redrawStep(preview, pointer) {
+      const st = CS.stepStart(play, sel);
+      const end = CS.stepEnd(play, sel).pos;
+      if (pointer) end.__ptr = pointer;
+      CS.drawScene(svg, play, { pos: st.pos, start: st.pos, end, actions: play.phases[sel].actions, preview,
+        ballPos: st.holder ? ballOffset(st.pos[st.holder]) : null, handles: true,
+        selected: (drag && drag.kind === 'new' && drag.player) || pending });
+    }
 
     svg.addEventListener('pointerdown', (e) => {
-      if (stopAnim) return;
+      if (stopAnim || drag) return;
       const pt = CS.svgPoint(svg, e);
       const handle = e.target.closest && e.target.closest('[data-handle]');
       if (sel === 'setup') {
-        const st = CS.stepStart(play, 0);
-        const pid = playerAt(pt, st.pos);
+        const pid = playerAt(pt, CS.stepStart(play, 0).pos);
         if (!pid) return;
         drag = { kind: 'setup', player: pid, start: pt, moved: false };
-      } else if (handle) {
+      } else if (handle && !pending) {
         drag = { kind: 'handle', i: Number(handle.getAttribute('data-handle')) };
       } else {
         const st = CS.stepStart(play, sel);
         const pid = playerAt(pt, st.pos);
+        if (pending) {
+          // second tap finishes what the first tap started
+          const from = pending;
+          if (pid === from) { pending = null; stepHint(); redraw(); return; }
+          if (tool === 'pass') {
+            if (addPass(from, pt)) pending = null;
+            drawSteps(); stepHint(); redraw();
+            e.preventDefault();
+            return;
+          }
+          pending = null;
+          if (!pid) {
+            addMove(from, pt);
+            drawSteps(); stepHint(); redraw();
+            e.preventDefault();
+            return;
+          }
+          // tapped a different player: start over with them (below)
+        }
         if (!pid) return;
-        const isOff = pid.startsWith('o');
         if ((tool === 'dribble' || tool === 'pass') && pid !== st.holder) {
-          CS.toast(st.holder ? 'Only the player with the ball can ' + tool : 'Nobody has the ball. Set it on the Start tab.');
+          CS.toast(st.holder
+            ? 'Only player ' + label(st.holder) + ' has the ball right now. Start the ' + tool + ' from them.'
+            : 'Nobody has the ball. Go to the Start tab and tap a player to give it to them.');
           return;
         }
-        if (tool === 'pass' && !isOff) return;
-        drag = { kind: 'new', player: pid, holder: st.holder };
+        drag = { kind: 'new', player: pid, start: pt, moved: false };
       }
       svg.setPointerCapture(e.pointerId);
       e.preventDefault();
@@ -329,8 +393,8 @@
     svg.addEventListener('pointermove', (e) => {
       if (!drag) return;
       const pt = CS.svgPoint(svg, e);
+      if (drag.start && Math.hypot(pt.x - drag.start.x, pt.y - drag.start.y) > 6) drag.moved = true;
       if (drag.kind === 'setup') {
-        if (Math.hypot(pt.x - drag.start.x, pt.y - drag.start.y) > 4) drag.moved = true;
         if (!drag.moved) return;
         const p = play.players.find((q) => q.id === drag.player);
         p.x = Math.round(pt.x);
@@ -341,59 +405,44 @@
         a.x = Math.round(pt.x);
         a.y = Math.round(pt.y);
         redraw();
-      } else {
+      } else if (drag.moved) {
         drag.pt = pt;
-        const preview = tool === 'pass'
-          ? { type: 'pass', from: drag.player, to: '__ptr' }
-          : { type: tool, p: drag.player, x: pt.x, y: pt.y };
-        if (tool === 'pass') {
-          // draw to pointer: temporarily inject pointer position
-          const st = CS.stepStart(play, sel);
-          const end = CS.stepEnd(play, sel).pos;
-          end.__ptr = pt;
-          CS.drawScene(svg, play, { pos: st.pos, start: st.pos, end, actions: play.phases[sel].actions, preview,
-            ballPos: st.holder ? ballOffset(st.pos[st.holder]) : null, handles: true, selected: drag.player });
-        } else redraw(preview);
+        if (tool === 'pass') redrawStep({ type: 'pass', from: drag.player, to: '__ptr' }, pt);
+        else redrawStep({ type: tool, p: drag.player, x: pt.x, y: pt.y });
       }
     });
 
-    const endDrag = () => {
+    svg.addEventListener('pointerup', () => {
       if (!drag) return;
       const d = drag;
       drag = null;
       if (d.kind === 'setup') {
-        if (!d.moved && d.player.startsWith('o')) {
-          play.ball = play.ball === d.player ? null : d.player;
-        }
+        if (!d.moved && d.player.startsWith('o')) play.ball = play.ball === d.player ? null : d.player;
         touch();
       } else if (d.kind === 'handle') {
         touch();
-      } else if (d.pt) {
-        const acts = play.phases[sel].actions;
-        if (tool === 'pass') {
-          const st = CS.stepStart(play, sel);
-          const end = CS.stepEnd(play, sel).pos;
-          const to = playerAt(d.pt, end, d.player) || playerAt(d.pt, st.pos, d.player);
-          if (to && to.startsWith('o')) {
-            play.phases[sel].actions = acts.filter((a) => a.type !== 'pass');
-            play.phases[sel].actions.push({ type: 'pass', from: d.player, to });
-            touch();
-          } else CS.toast('Drop the pass on a teammate');
-        } else {
-          const st = CS.stepStart(play, sel);
-          const from = st.pos[d.player];
-          if (Math.hypot(d.pt.x - from.x, d.pt.y - from.y) > 20) {
-            play.phases[sel].actions = acts.filter((a) => a.type === 'pass' || a.p !== d.player);
-            play.phases[sel].actions.push({ type: tool, p: d.player, x: Math.round(d.pt.x), y: Math.round(d.pt.y) });
-            touch();
-          }
-        }
+      } else if (!d.moved) {
+        pending = d.player; // a tap: wait for the second tap
+      } else {
+        if (tool === 'pass') addPass(d.player, d.pt);
+        else addMove(d.player, d.pt);
         drawSteps();
       }
+      stepHint();
       redraw();
-    };
-    svg.addEventListener('pointerup', endDrag);
-    svg.addEventListener('pointercancel', endDrag);
+    });
+
+    // the browser took over the touch (e.g. scrolling): throw the drag away instead of finishing it
+    svg.addEventListener('pointercancel', () => {
+      if (!drag) return;
+      drag = null;
+      redraw();
+    });
+
+    // iPhone Safari ignores touch-action, so stop the page from scrolling while a piece is being moved
+    const holdPage = (e) => { if (drag || pending) e.preventDefault(); };
+    svg.addEventListener('touchstart', holdPage, { passive: false });
+    svg.addEventListener('touchmove', holdPage, { passive: false });
 
     /* animation */
     const animBtn = h('button', { class: 'btn primary', onclick: () => {
@@ -450,8 +499,8 @@
       h('details', { class: 'legend' }, h('summary', {}, 'How to draw'),
         h('ul', {},
           h('li', {}, 'Start tab: drag players into place. Tap a player to give them the ball.'),
-          h('li', {}, 'Steps: pick a tool, then drag from a player to where they go. Everything in one step happens at the same time.'),
-          h('li', {}, 'Pass: drag from the player with the ball onto a teammate. Passes happen after the cuts in that step.'),
+          h('li', {}, 'Steps: pick a tool, then drag from a player to where they go, or tap the player and then tap the spot. Everything in one step happens at the same time.'),
+          h('li', {}, 'Pass: pick Pass, tap the player with the ball, then tap the teammate (or drag between them). Passes happen after the cuts in that step.'),
           h('li', {}, 'Each player can make one move per step. Drawing a new one replaces the old one.'))));
     select(play.phases[0].actions.length ? 0 : 'setup');
   }
