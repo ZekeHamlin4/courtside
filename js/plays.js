@@ -281,8 +281,8 @@
     }
 
     function select(v) {
-      halt();
       sel = v;
+      halt();
       drawSteps();
       drawTools();
       redraw();

@@ -53,7 +53,7 @@
   function calendarView(view) {
     head(view, 'calendar');
     const today = CS.today();
-    const evs = [...CS.state.events].sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')));
+    const evs = [...CS.state.events].sort((a, b) => ((a.date || '') + (a.time || '')).localeCompare((b.date || '') + (b.time || '')));
     const upcoming = evs.filter((e) => e.date >= today);
     const past = evs.filter((e) => e.date < today).reverse();
 
@@ -84,7 +84,8 @@
   }
 
   function dateBadge(e) {
-    const d = new Date(e.date + 'T12:00:00');
+    const d = new Date((e.date || '') + 'T12:00:00');
+    if (isNaN(d)) return h('div', { class: 'date-badge ' + e.type }, h('span', { class: 'db-mon' }, 'Date'), h('span', { class: 'db-day' }, '–'), h('span', { class: 'db-wd' }, 'not set'));
     return h('div', { class: 'date-badge ' + e.type },
       h('span', { class: 'db-mon' }, d.toLocaleDateString(undefined, { month: 'short' })),
       h('span', { class: 'db-day' }, String(d.getDate())),

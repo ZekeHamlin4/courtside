@@ -170,6 +170,7 @@
   CS.fmtDate = (iso) => {
     if (!iso) return '';
     const d = new Date(iso + 'T12:00:00');
+    if (isNaN(d)) return '';
     return d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
   };
   CS.today = () => {
