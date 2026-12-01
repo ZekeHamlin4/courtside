@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#14213d">
+  <title>Courtside</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='46' fill='%23f28c28' stroke='%2314213d' stroke-width='6'/%3E%3Cpath d='M4 50h92M50 4v92M18 18c18 18 18 46 0 64M82 18c-18 18-18 46 0 64' fill='none' stroke='%2314213d' stroke-width='5'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <header class="topbar">
+    <a href="#/plays" class="brand"><span class="brand-ball" aria-hidden="true"></span>Courtside</a>
+    <nav id="nav" aria-label="Main">
+      <a href="#/plays" data-nav="plays"><span aria-hidden="true">✏️</span>Plays</a>
+      <a href="#/rotations" data-nav="rotations"><span aria-hidden="true">🔁</span>Rotations</a>
+      <a href="#/practice" data-nav="practice"><span aria-hidden="true">⏱️</span>Practice</a>
+      <a href="#/team" data-nav="team"><span aria-hidden="true">👥</span>Team</a>
+      <a href="#/settings" data-nav="settings"><span aria-hidden="true">⚙️</span>Settings</a>
+    </nav>
+  </header>
+  <main id="view"></main>
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <script src="js/store.js"></script>
+  <script src="js/router.js"></script>
+  <script src="js/court.js"></script>
+  <script src="js/plays.js"></script>
+  <script src="js/rotations.js"></script>
+  <script src="js/practice.js"></script>
+  <script src="js/team.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
