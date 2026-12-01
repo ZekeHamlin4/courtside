@@ -241,9 +241,10 @@
     return g;
   }
 
-  function drawBall(pos) {
-    return s('g', { transform: `translate(${pos.x},${pos.y})`, 'pointer-events': 'none' },
-      s('circle', { r: 8, cy: 2, fill: 'rgba(40,20,5,0.3)' }),
+  function drawBall(pos, lift = 0) {
+    // lift (0..1) makes a pass look like it travels through the air: bigger ball, shadow further below
+    return s('g', { transform: `translate(${pos.x},${pos.y}) scale(${1 + lift * 0.4})`, 'pointer-events': 'none' },
+      s('circle', { r: 8 - lift * 2, cy: 2 + lift * 9, fill: `rgba(40,20,5,${0.3 - lift * 0.12})` }),
       s('circle', { r: 8, fill: '#f47a20', stroke: '#5a2a08', 'stroke-width': 1.4 }),
       s('path', { d: 'M-8 0 H8 M0 -8 V8 M-5.5 -5.8 Q-1.5 0 -5.5 5.8 M5.5 -5.8 Q1.5 0 5.5 5.8', fill: 'none', stroke: '#5a2a08', 'stroke-width': 1 }));
   }
@@ -278,16 +279,36 @@
         const from = scene.start[a.p];
         if (from && Math.hypot(a.x - from.x, a.y - from.y) > 45) {
           const m = CS.curveMid(from, a);
-          svg.append(s('circle', { class: 'handle bend', 'data-bend': i, cx: m.x, cy: m.y, r: 7.5, fill: '#fff', stroke: '#3399ff', 'stroke-width': 2.5 }));
+          // big invisible circle around each dot so it is easy to grab with a finger
+          svg.append(s('g', { class: 'handle bend', 'data-bend': i },
+            s('circle', { cx: m.x, cy: m.y, r: 24, fill: 'rgba(0,0,0,0)' }),
+            s('circle', { cx: m.x, cy: m.y, r: 8, fill: '#fff', stroke: '#3399ff', 'stroke-width': 2.5 })));
         }
-        svg.append(s('circle', { class: 'handle', 'data-handle': i, cx: a.x, cy: a.y, r: 9, fill: 'rgba(51,153,255,0.25)', stroke: '#3399ff', 'stroke-width': 2 }));
+        svg.append(s('g', { class: 'handle', 'data-handle': i },
+          s('circle', { cx: a.x, cy: a.y, r: 24, fill: 'rgba(0,0,0,0)' }),
+          s('circle', { cx: a.x, cy: a.y, r: 10, fill: 'rgba(51,153,255,0.25)', stroke: '#3399ff', 'stroke-width': 2 })));
       });
     }
     const pg = s('g');
     players.forEach((p) => pg.append(drawPlayer(p, scene.pos[p.id], { selected: scene.selected === p.id })));
     svg.append(pg);
+    if (scene.target && scene.pos[scene.target]) {
+      // the teammate who will catch the pass being dragged
+      const t = scene.pos[scene.target];
+      svg.append(s('circle', { class: 'target-ring', cx: t.x, cy: t.y, r: 24, fill: 'rgba(102,204,255,0.25)', stroke: '#66ccff', 'stroke-width': 3, 'pointer-events': 'none' }));
+    }
     if (scene.ballPos) {
-      svg.append(drawBall(scene.ballPos));
+      svg.append(drawBall(scene.ballPos, scene.ballLift || 0));
+    }
+    if (scene.coach && scene.pos[scene.coach]) {
+      // first-time nudge: "drag me" on the player with the ball
+      const c = scene.pos[scene.coach];
+      const below = c.y < 120;
+      const by = below ? c.y + 32 : c.y - 54;
+      svg.append(s('g', { class: 'coach', 'pointer-events': 'none' },
+        s('circle', { class: 'coach-ring', cx: c.x, cy: c.y, r: 22, fill: 'none', stroke: '#66ccff', 'stroke-width': 3 }),
+        s('rect', { x: c.x - 50, y: by, width: 100, height: 24, rx: 12, fill: '#3399ff' }),
+        s('text', { x: c.x, y: by + 12.5, 'text-anchor': 'middle', 'dominant-baseline': 'central', fill: '#fff', 'font-size': 14, 'font-weight': 700, 'font-family': 'var(--font-display)' }, 'Drag me')));
     }
   };
 

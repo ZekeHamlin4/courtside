@@ -468,3 +468,35 @@ body.watching main { max-width: none; padding: 0; }
 .video-bar { background: var(--bg-2); }
 .play-player.big:has(svg.full) { max-width: 620px; }
 .player-controls .play-btn { min-width: 120px; }
+
+/* ---------- the "wow" polish ---------- */
+.title-input { border-bottom: 2px dashed var(--line-strong); border-radius: 10px 10px 0 0; }
+.title-input:focus { border-bottom-style: solid; }
+.step-menu > summary { min-width: 44px; font-size: 1.3rem; line-height: 1; }
+.step-menu .menu-list { left: 0; right: auto; }
+.coach-ring { transform-box: fill-box; transform-origin: center; animation: coach 1.4s ease-out infinite; }
+@keyframes coach { 0% { transform: scale(0.9); opacity: 1; } 100% { transform: scale(1.7); opacity: 0; } }
+.coach rect, .coach text { animation: bob 1.4s ease-in-out infinite; }
+@keyframes bob { 50% { transform: translateY(-3px); } }
+.target-ring { transform-box: fill-box; transform-origin: center; animation: target 0.8s ease-in-out infinite alternate; }
+@keyframes target { to { transform: scale(1.12); } }
+@media (max-width: 560px) {
+  .tools .seg-btn { padding: 7px 10px; }
+  .tools { gap: 6px; }
+}
+
+/* welcome screen */
+.hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: clamp(20px, 4vw, 48px); align-items: center; padding: clamp(8px, 3vw, 32px) 0; }
+.hero h1 { font-size: clamp(2.6rem, 7vw, 4.4rem); line-height: 0.98; }
+.hero-sub { font-size: 1.15rem; color: var(--muted); margin: 14px 0 22px; max-width: 30em; }
+.hero-points { list-style: none; padding: 0; margin: 22px 0 0; display: grid; gap: 8px; color: var(--muted); }
+.hero-points li::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); margin-right: 10px; }
+.hero-court { padding: 12px; background: var(--navy); border-radius: 26px; box-shadow: var(--shadow-lift); }
+.hero-player .player-info, .hero-player .player-controls { display: none; }
+.hero-player { gap: 6px; }
+.hero-player > .court-svg { margin: 0; width: 100%; box-shadow: none; }
+.hero-player .step-note { color: #dbeaff; text-align: center; min-height: 3em; font-size: 1rem; padding: 4px 8px 2px; }
+@media (max-width: 760px) {
+  .hero { grid-template-columns: minmax(0, 1fr); }
+  .hero-court { order: -1; }
+}

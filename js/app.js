@@ -69,4 +69,9 @@
   CS.route(/^\/settings$/, settingsView, 'settings');
 
   document.addEventListener('DOMContentLoaded', CS.render);
+
+  // tapping anywhere else closes an open menu
+  document.addEventListener('click', (e) => {
+    document.querySelectorAll('details.menu[open]').forEach((m) => { if (!m.contains(e.target)) m.open = false; });
+  });
 })();

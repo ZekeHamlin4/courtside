@@ -56,13 +56,16 @@
       if (a.type === 'pass') pass = a;
       else pos[a.p] = CS.curveAt(start[a.p], a, e);
     }
-    let ballPos;
+    let ballPos, ballLift = 0;
     if (pass && pos[pass.from] && pos[pass.to]) {
       // the pass leaves in the second half of the step so cuts happen first
       const pt = Math.max(0, Math.min(1, (t - 0.35) / 0.6));
       ballPos = lerp(ballOffset(pos[pass.from]), ballOffset(pos[pass.to]), ease(pt));
+      ballLift = Math.sin(Math.PI * ease(pt)) * 0.9;
     } else if (holder && pos[holder]) ballPos = ballOffset(pos[holder]);
-    return { pos, ballPos };
+    // faint paths of this step stay on the floor while players move, so it's clear where everyone is going
+    const fade = t < 0.85 ? 0.32 : Math.max(0, 0.32 * (1 - (t - 0.85) / 0.15));
+    return { pos, ballPos, ballLift, actions: ph.actions, start, end: CS.stepEnd(play, idx).pos, actionOpts: { opacity: fade } };
   };
 
   /* Animate steps [from..to]; calls onStep(idx) and onDone(). Returns stop(). */
@@ -117,7 +120,7 @@
   CS.PlayPlayer = (play, opts = {}) => {
     const N = play.phases.length;
     const svg = CS.newCourtSvg(opts.big ? 'big' : '');
-    let idx = 0, stop = null, speed = opts.speed || 1, loop = !!opts.loop, loopTimer = 0;
+    let idx = 0, stop = null, speed = opts.speed || 1, loop = !!opts.loop, loopTimer = 0, autoTimer = 0, dead = false;
     const note = h('div', { class: 'step-note' });
     const label = h('div', { class: 'step-label' });
     const dots = h('div', { class: 'step-dots' });
@@ -140,6 +143,7 @@
       show();
     };
     const run = (from, to) => {
+      if (dead) return;
       clearTimeout(loopTimer);
       if (stop) stop();
       playBtn.textContent = '❚❚ Pause';
@@ -187,19 +191,52 @@
         speedBtn,
         loopBtn));
     show();
-    el.destroy = () => { clearTimeout(loopTimer); stop && stop(); };
+    el.pause = () => { clearTimeout(autoTimer); clearTimeout(loopTimer); if (stop) halt(); };
+    el.destroy = () => {
+      dead = true;
+      clearTimeout(loopTimer);
+      clearTimeout(autoTimer);
+      if (stop) { stop(); stop = null; }
+    };
     el.keys = (e) => {
       if (e.target.closest && e.target.closest('input,textarea,select')) return;
       if (e.key === ' ') { e.preventDefault(); playBtn.click(); }
       else if (e.key === 'ArrowRight') next();
       else if (e.key === 'ArrowLeft') prev();
     };
-    if (opts.autoplay) setTimeout(() => !stop && idx === 0 && run(0, N - 1), 500);
+    if (opts.autoplay) autoTimer = setTimeout(() => !stop && idx === 0 && run(0, N - 1), 500);
     return el;
   };
 
   /* ---------- list ---------- */
+  function welcomeView(view) {
+    const demo = CS.playFromTemplate(CS.TEMPLATES.find((t) => t.id === 'giveandgo'));
+    const player = CS.PlayPlayer(demo, { autoplay: true, loop: true });
+    player.classList.add('hero-player');
+    CS.onLeave(() => player.destroy());
+    const create = () => {
+      const p = CS.newPlay('play');
+      p.name = 'Play 1';
+      CS.state.plays.push(p);
+      CS.save();
+      location.hash = '#/plays/' + p.id;
+    };
+    view.append(h('section', { class: 'hero' },
+      h('div', { class: 'hero-text' },
+        h('h1', {}, 'Draw a play in seconds.'),
+        h('p', { class: 'hero-sub' }, 'Drag players to cut, dribble and pass. Press play and watch it run, step by step. Send it to your team as a link or a video.'),
+        h('div', { class: 'row gap wrap' },
+          h('button', { class: 'btn primary big', onclick: create }, '+ Draw a play'),
+          h('button', { class: 'btn big', onclick: () => CS.showTemplates() }, 'Starter plays')),
+        h('ul', { class: 'hero-points' },
+          h('li', {}, 'Works on your phone, tablet or computer'),
+          h('li', {}, 'Nothing to install, no account needed'),
+          h('li', {}, 'Your plays save automatically on this device'))),
+      h('div', { class: 'hero-court' }, player)));
+  }
+
   function listView(view) {
+    if (!CS.state.plays.length) return welcomeView(view);
     let filter = 'all', q = '';
     const grid = h('div', { class: 'cards' });
     const draw = () => {
@@ -224,6 +261,8 @@
     };
     const create = (kind) => {
       const p = CS.newPlay(kind);
+      const n = CS.state.plays.filter((q) => q.kind === kind).length + 1;
+      p.name = (kind === 'drill' ? 'Drill ' : 'Play ') + n;
       CS.state.plays.push(p);
       CS.save();
       location.hash = '#/plays/' + p.id;
@@ -284,7 +323,7 @@
         const st = CS.stepStart(play, 0);
         CS.drawScene(svg, play, { pos: st.pos, ballPos: st.holder ? ballOffset(st.pos[st.holder]) : null });
       } else {
-        CS.drawStep(svg, play, sel, { handles: true, preview, selected: (drag && drag.kind === 'new' && drag.player) || pending, ghosts: CS.ghostsBefore(play, sel) });
+        CS.drawStep(svg, play, sel, { handles: true, preview, selected: (drag && drag.kind === 'new' && drag.player) || pending, ghosts: CS.ghostsBefore(play, sel), coach: coachFor() });
       }
     }
 
@@ -314,13 +353,22 @@
         h('div', { class: 'seg' }, ...TOOLS.map(([k, l]) =>
           h('button', { class: 'seg-btn' + (tool === k ? ' on' : ''), onclick: () => { tool = k; drawTools(); } }, l))),
         h('button', { class: 'btn', onclick: () => { play.phases[sel].actions.pop(); touch(); redraw(); drawSteps(); refreshBar(); } }, '↶ Undo'),
-        h('button', { class: 'btn', onclick: () => { play.phases[sel].actions = []; touch(); redraw(); drawSteps(); } }, 'Clear step'),
-        ...(play.phases.length < 2 ? [] : [h('button', { class: 'btn danger-ghost', onclick: () => {
-          if (!CS.confirm('Delete step ' + (sel + 1) + '?')) return;
-          play.phases.splice(sel, 1);
-          touch();
-          select(Math.min(sel, play.phases.length - 1));
-        } }, 'Delete step')]));
+        h('details', { class: 'menu step-menu' },
+          h('summary', { class: 'btn', 'aria-label': 'Step options' }, '⋯'),
+          h('div', { class: 'menu-list' },
+            h('button', { class: 'menu-item', onclick: () => { play.phases[sel].actions = []; touch(); drawTools(); redraw(); drawSteps(); refreshBar(); } }, 'Clear this step'),
+            h('button', { class: 'menu-item', onclick: () => {
+              play.phases.splice(sel + 1, 0, { note: '', actions: [] });
+              touch();
+              select(sel + 1);
+              CS.toast('Step ' + (sel + 1) + ' added');
+            } }, 'Insert a step after this one'),
+            play.phases.length < 2 ? null : h('button', { class: 'menu-item danger', onclick: () => {
+              if (!CS.confirm('Delete step ' + (sel + 1) + '?')) return;
+              play.phases.splice(sel, 1);
+              touch();
+              select(Math.min(sel, play.phases.length - 1));
+            } }, 'Delete this step'))));
     }
 
     /* Start tab: half court or full court */
@@ -396,8 +444,9 @@
     let pending = null; // player picked by a tap, waiting for the second tap
     let lineupOpen = false;
 
-    const playerAt = (pt, positions, except) => {
-      let best = null, bd = 34;
+    // r: how close counts. Generous for picking a player up, tighter for "dropped on a teammate"
+    const playerAt = (pt, positions, except, r = 40) => {
+      let best = null, bd = r;
       CS.activePlayers(play).forEach((p) => {
         if (p.id === except) return;
         const d = Math.hypot(positions[p.id].x - pt.x, positions[p.id].y - pt.y);
@@ -417,7 +466,9 @@
             ? 'Now tap a teammate to pass, or open floor to dribble. Tap ' + label(pending) + ' again to cancel.'
             : 'Now tap where ' + label(pending) + ' goes. Tap ' + label(pending) + ' again to cancel.';
       } else {
-        hint.textContent = TOOLS.find((t) => t[0] === tool)[2] + (tool === 'auto' ? '.' : '. Drag, or tap the player then the spot.') +
+        hint.textContent = (sel === 0 && !play.phases[0].actions.length && tool === 'auto'
+          ? 'Drag the player with the ball to a teammate to pass, or anywhere to dribble. Drag anyone else to cut. (Start sets where players begin.)'
+          : TOOLS.find((t) => t[0] === tool)[2] + (tool === 'auto' ? '.' : '. Drag, or tap the player then the spot.')) +
           (play.phases[sel].actions.some((a) => a.type !== 'pass') ? ' Drag the white dot on a line to curve it.' : '');
       }
     }
@@ -426,7 +477,7 @@
     function teammateNear(from, pt) {
       const st = CS.stepStart(play, sel);
       const end = CS.stepEnd(play, sel).pos;
-      const to = playerAt(pt, end, from) || playerAt(pt, st.pos, from);
+      const to = playerAt(pt, end, from, 28) || playerAt(pt, st.pos, from, 28);
       return to && to.startsWith('o') ? to : null;
     }
     function resolve(pid, pt) {
@@ -436,12 +487,23 @@
       return 'cut';
     }
 
+    const firstTime = () => !(CS.state.tips && CS.state.tips.drew);
+    function drew() {
+      if (navigator.vibrate) navigator.vibrate(12);
+      if (firstTime()) { CS.state.tips = Object.assign({}, CS.state.tips, { drew: true }); CS.save(); }
+    }
+    const coachFor = () => {
+      if (!firstTime() || sel === 'setup' || play.phases[sel].actions.length || drag || pending) return null;
+      return CS.stepStart(play, sel).holder;
+    };
+
     function addMove(pid, pt, type = tool) {
       const from = CS.stepStart(play, sel).pos[pid];
       if (Math.hypot(pt.x - from.x, pt.y - from.y) <= 20) return false;
       play.phases[sel].actions = play.phases[sel].actions.filter((a) => a.type === 'pass' || a.p !== pid);
       play.phases[sel].actions.push({ type, p: pid, x: Math.round(pt.x), y: Math.round(pt.y) });
       touch();
+      drew();
       return true;
     }
     function addPass(from, pt) {
@@ -455,14 +517,15 @@
       play.phases[sel].actions = play.phases[sel].actions.filter((a) => a.type !== 'pass');
       play.phases[sel].actions.push({ type: 'pass', from, to });
       touch();
+      drew();
       return true;
     }
 
-    function redrawStep(preview, pointer) {
+    function redrawStep(preview, pointer, target) {
       const st = CS.stepStart(play, sel);
       const end = CS.stepEnd(play, sel).pos;
       if (pointer) end.__ptr = pointer;
-      CS.drawScene(svg, play, { pos: st.pos, start: st.pos, end, actions: play.phases[sel].actions, preview,
+      CS.drawScene(svg, play, { pos: st.pos, start: st.pos, end, actions: play.phases[sel].actions, preview, target,
         ballPos: st.holder ? ballOffset(st.pos[st.holder]) : null, handles: true,
         selected: (drag && drag.kind === 'new' && drag.player) || pending, ghosts: CS.ghostsBefore(play, sel) });
     }
@@ -539,7 +602,7 @@
         const type = resolve(drag.player, pt);
         if (type === 'pass') {
           const mate = teammateNear(drag.player, pt);
-          redrawStep({ type: 'pass', from: drag.player, to: mate || '__ptr' }, pt);
+          redrawStep({ type: 'pass', from: drag.player, to: mate || '__ptr' }, pt, mate);
         } else redrawStep({ type, p: drag.player, x: pt.x, y: pt.y });
       }
     });
@@ -649,7 +712,7 @@
           h('button', { class: 'btn', onclick: () => sharePlay(play) }, 'Share'),
           more)),
       h('div', { class: 'row wrap gap' },
-        h('input', { class: 'title-input', value: play.name, 'aria-label': 'Name', oninput: (e) => { play.name = e.target.value; touch(); } }),
+        h('input', { class: 'title-input', value: play.name, placeholder: 'Name this play', 'aria-label': 'Play name', onfocus: (e) => e.target.select(), oninput: (e) => { play.name = e.target.value; touch(); } }),
         h('select', { 'aria-label': 'Type', onchange: (e) => { play.kind = e.target.value; touch(); } },
           h('option', { value: 'play', selected: play.kind === 'play' }, 'Play'),
           h('option', { value: 'drill', selected: play.kind === 'drill' }, 'Drill'))),
@@ -667,7 +730,7 @@
           h('li', {}, 'Steps: with Smart on, just drag. The player with the ball dribbles to open floor or passes when you drop on a teammate; anyone else cuts. Use Screen for screens. Tapping works too: tap the player, then the spot.'),
           h('li', {}, 'Everything in one step happens together, and passes happen after the cuts. Tap + Next step to keep going: players start where the last step ended.'),
           h('li', {}, 'Each player can make one move per step. Drawing a new one replaces the old one.'))));
-    select(play.phases[0].actions.length ? 0 : 'setup');
+    select(0);
   }
 
   function sharePlay(play) {
@@ -699,7 +762,7 @@
       h('div', { class: 'watch-head' },
         h('h1', {}, play.name),
         h('div', { class: 'row gap' },
-          h('button', { class: 'btn', onclick: () => { player.destroy(); CS.videoDialog(play); } }, 'Save video'),
+          h('button', { class: 'btn', onclick: () => { player.pause(); CS.videoDialog(play); } }, 'Save video'),
           h('a', { class: 'btn', href: '#/plays/' + id }, '✕ Close'))),
       player,
       play.notes ? h('p', { class: 'watch-notes pre' }, play.notes) : ''));
