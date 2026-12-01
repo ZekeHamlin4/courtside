@@ -129,37 +129,84 @@
     }
     const from = start[a.p];
     if (!from) return g;
-    const to = { x: a.x, y: a.y };
-    const { a: p0, b: p1, ux, uy, len } = shorten(from, to, 16, 0);
-    if (len < 18) return g;
+    const path = trimPath(samplePath(from, a), 16, a.type === 'cut' ? 8 : 0);
+    if (!path) return g;
+    const last = path[path.length - 1], prev = path[path.length - 2];
+    const dl = Math.hypot(last.x - prev.x, last.y - prev.y) || 1;
+    const ux = (last.x - prev.x) / dl, uy = (last.y - prev.y) / dl;
+    const pts = (list) => list.map((p) => p.x.toFixed(1) + ',' + p.y.toFixed(1)).join(' ');
     if (a.type === 'screen') {
       const px = -uy, py = ux;
       g.append(
-        s('line', { x1: p0.x, y1: p0.y, x2: p1.x, y2: p1.y, stroke: color, 'stroke-width': 3 }),
-        s('line', { x1: p1.x + px * 12, y1: p1.y + py * 12, x2: p1.x - px * 12, y2: p1.y - py * 12, stroke: color, 'stroke-width': 4 })
-      );
+        s('polyline', { points: pts(path), fill: 'none', stroke: color, 'stroke-width': 3, 'stroke-linejoin': 'round' }),
+        s('line', { x1: last.x + px * 12, y1: last.y + py * 12, x2: last.x - px * 12, y2: last.y - py * 12, stroke: color, 'stroke-width': 4 }));
     } else if (a.type === 'dribble') {
-      const px = -uy, py = ux;
-      const zLen = Math.max(0, Math.hypot(p1.x - p0.x, p1.y - p0.y) - 14);
-      const n = Math.max(2, Math.floor(zLen / 12));
-      const pts = [[p0.x, p0.y]];
-      for (let i = 1; i < n; i++) {
-        const t = (i / n) * zLen;
-        const side = i % 2 ? 7 : -7;
-        pts.push([p0.x + ux * t + px * side, p0.y + uy * t + py * side]);
+      // zig-zag that follows the (possibly curved) path, ending in a straight bit before the arrow head
+      const zig = trimPath(path, 0, 14) || path;
+      const out = [zig[0]];
+      let dist = 0, nextMark = 6, side = 1;
+      for (let i = 1; i < zig.length; i++) {
+        const p0 = zig[i - 1], p1 = zig[i];
+        const seg = Math.hypot(p1.x - p0.x, p1.y - p0.y);
+        while (seg > 0 && dist + seg >= nextMark) {
+          const t = (nextMark - dist) / seg;
+          const tx = (p1.x - p0.x) / seg, ty = (p1.y - p0.y) / seg;
+          out.push({ x: p0.x + (p1.x - p0.x) * t - ty * 7 * side, y: p0.y + (p1.y - p0.y) * t + tx * 7 * side });
+          side = -side;
+          nextMark += 12;
+        }
+        dist += seg;
       }
-      pts.push([p0.x + ux * zLen, p0.y + uy * zLen]);
+      out.push(zig[zig.length - 1], last);
       g.append(
-        s('polyline', { points: pts.map((p) => p.join(',')).join(' '), fill: 'none', stroke: color, 'stroke-width': 2.5, 'stroke-linejoin': 'round' }),
-        arrowHead(p1, ux, uy, color)
-      );
+        s('polyline', { points: pts(out), fill: 'none', stroke: color, 'stroke-width': 2.5, 'stroke-linejoin': 'round' }),
+        arrowHead(last, ux, uy, color));
     } else {
+      const tip = { x: last.x + ux * 8, y: last.y + uy * 8 };
       g.append(
-        s('line', { x1: p0.x, y1: p0.y, x2: p1.x - ux * 8, y2: p1.y - uy * 8, stroke: color, 'stroke-width': 3 }),
-        arrowHead(p1, ux, uy, color)
-      );
+        s('polyline', { points: pts(path), fill: 'none', stroke: color, 'stroke-width': 3, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }),
+        arrowHead(tip, ux, uy, color));
     }
     return g;
+  }
+
+  /* ---------- curved moves ----------
+     A move may have a bend point (cx, cy): the path is a smooth curve from the player to (x, y). */
+  const control = (from, a) => (a.cx != null ? { x: a.cx, y: a.cy } : { x: (from.x + a.x) / 2, y: (from.y + a.y) / 2 });
+  CS.curveAt = (from, a, t) => {
+    const c = control(from, a), u = 1 - t;
+    return { x: u * u * from.x + 2 * u * t * c.x + t * t * a.x, y: u * u * from.y + 2 * u * t * c.y + t * t * a.y };
+  };
+  /* the point the bend handle sits on (middle of the curve) */
+  CS.curveMid = (from, a) => CS.curveAt(from, a, 0.5);
+  /* set the bend so the curve passes through point m; straight again if m is close to the middle of the line */
+  CS.setBend = (from, a, m) => {
+    const mid = { x: (from.x + a.x) / 2, y: (from.y + a.y) / 2 };
+    if (Math.hypot(m.x - mid.x, m.y - mid.y) < 8) { delete a.cx; delete a.cy; return; }
+    a.cx = Math.round(2 * m.x - mid.x);
+    a.cy = Math.round(2 * m.y - mid.y);
+  };
+  function samplePath(from, a) {
+    const n = a.cx != null ? 40 : 2;
+    const out = [];
+    for (let i = 0; i <= n; i++) out.push(CS.curveAt(from, a, i / n));
+    if (n === 2) out.splice(1, 1);
+    return out;
+  }
+  /* cut d0 units off the start and d1 off the end of a polyline; null if nothing is left */
+  function trimPath(path, d0, d1) {
+    const lens = [0];
+    for (let i = 1; i < path.length; i++) lens.push(lens[i - 1] + Math.hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y));
+    const total = lens[lens.length - 1];
+    if (total - d0 - d1 < 4) return null;
+    const at = (d) => {
+      let i = 1;
+      while (i < path.length - 1 && lens[i] < d) i++;
+      const seg = lens[i] - lens[i - 1] || 1, t = (d - lens[i - 1]) / seg;
+      return { i, p: { x: path[i - 1].x + (path[i].x - path[i - 1].x) * t, y: path[i - 1].y + (path[i].y - path[i - 1].y) * t } };
+    };
+    const A = at(d0), B = at(total - d1);
+    return [A.p, ...path.slice(A.i, B.i), B.p];
   }
 
   /* what goes on the jersey: the player's real number if one is picked, otherwise the spot number */
@@ -228,6 +275,11 @@
     if (scene.handles) {
       scene.actions.forEach((a, i) => {
         if (a.type === 'pass') return;
+        const from = scene.start[a.p];
+        if (from && Math.hypot(a.x - from.x, a.y - from.y) > 45) {
+          const m = CS.curveMid(from, a);
+          svg.append(s('circle', { class: 'handle bend', 'data-bend': i, cx: m.x, cy: m.y, r: 7.5, fill: '#fff', stroke: '#3399ff', 'stroke-width': 2.5 }));
+        }
         svg.append(s('circle', { class: 'handle', 'data-handle': i, cx: a.x, cy: a.y, r: 9, fill: 'rgba(51,153,255,0.25)', stroke: '#3399ff', 'stroke-width': 2 }));
       });
     }

@@ -54,7 +54,7 @@
     let pass = null;
     for (const a of ph.actions) {
       if (a.type === 'pass') pass = a;
-      else pos[a.p] = lerp(start[a.p], { x: a.x, y: a.y }, e);
+      else pos[a.p] = CS.curveAt(start[a.p], a, e);
     }
     let ballPos;
     if (pass && pos[pass.from] && pos[pass.to]) {
@@ -210,7 +210,9 @@
       if (!items.length) grid.append(CS.state.plays.length
         ? h('p', { class: 'empty' }, 'Nothing matches.')
         : CS.emptyState('Your playbook is empty', 'Draw your first play: drag players, add cuts and passes, then watch it run.',
-          h('button', { class: 'btn primary', onclick: () => create('play') }, '+ Draw a play')));
+          h('div', { class: 'row gap wrap center' },
+            h('button', { class: 'btn primary', onclick: () => create('play') }, '+ Draw a play'),
+            h('button', { class: 'btn', onclick: () => CS.showTemplates() }, 'Start from a starter play'))));
       items.forEach((p) => {
         const svg = CS.newCourtSvg('thumb');
         CS.drawStep(svg, p, 0);
@@ -239,6 +241,7 @@
         h('div', {}, h('h1', {}, 'Plays & Drills'), h('p', { class: 'sub' }, 'Draw it, animate it, send it to the team.')),
         h('div', { class: 'row gap' },
           h('button', { class: 'btn primary', onclick: () => create('play') }, '+ New play'),
+          h('button', { class: 'btn', onclick: () => CS.showTemplates() }, 'Starter plays'),
           h('button', { class: 'btn', onclick: () => create('drill') }, '+ New drill'))),
       h('div', { class: 'row wrap gap toolbar' }, tabs,
         h('input', { type: 'search', placeholder: 'Search…', oninput: (e) => { q = e.target.value; draw(); } })),
@@ -414,7 +417,8 @@
             ? 'Now tap a teammate to pass, or open floor to dribble. Tap ' + label(pending) + ' again to cancel.'
             : 'Now tap where ' + label(pending) + ' goes. Tap ' + label(pending) + ' again to cancel.';
       } else {
-        hint.textContent = TOOLS.find((t) => t[0] === tool)[2] + (tool === 'auto' ? '.' : '. Drag, or tap the player then the spot.');
+        hint.textContent = TOOLS.find((t) => t[0] === tool)[2] + (tool === 'auto' ? '.' : '. Drag, or tap the player then the spot.') +
+          (play.phases[sel].actions.some((a) => a.type !== 'pass') ? ' Drag the white dot on a line to curve it.' : '');
       }
     }
 
@@ -471,6 +475,8 @@
         const pid = playerAt(pt, CS.stepStart(play, 0).pos);
         if (!pid) return;
         drag = { kind: 'setup', player: pid, start: pt, moved: false };
+      } else if (e.target.closest && e.target.closest('[data-bend]') && !pending) {
+        drag = { kind: 'bend', i: Number(e.target.closest('[data-bend]').getAttribute('data-bend')) };
       } else if (handle && !pending) {
         drag = { kind: 'handle', i: Number(handle.getAttribute('data-handle')) };
       } else {
@@ -524,6 +530,10 @@
         a.x = Math.round(pt.x);
         a.y = Math.round(pt.y);
         redraw();
+      } else if (drag.kind === 'bend') {
+        const a = play.phases[sel].actions[drag.i];
+        CS.setBend(CS.stepStart(play, sel).pos[a.p], a, pt);
+        redraw();
       } else if (drag.moved) {
         drag.pt = pt;
         const type = resolve(drag.player, pt);
@@ -541,7 +551,7 @@
       if (d.kind === 'setup') {
         if (!d.moved && d.player.startsWith('o')) play.ball = play.ball === d.player ? null : d.player;
         touch();
-      } else if (d.kind === 'handle') {
+      } else if (d.kind === 'handle' || d.kind === 'bend') {
         touch();
       } else if (!d.moved) {
         pending = d.player; // a tap: wait for the second tap
@@ -611,6 +621,7 @@
     const more = h('details', { class: 'menu' },
       h('summary', { class: 'btn' }, 'More ▾'),
       h('div', { class: 'menu-list' },
+        h('button', { class: 'menu-item', onclick: () => { more.open = false; CS.videoDialog(play); } }, 'Save as video'),
         h('a', { class: 'menu-item', href: '#/plays/' + play.id + '/print' }, 'Print / save as PDF'),
         h('button', { class: 'menu-item', onclick: () => {
           const c = JSON.parse(JSON.stringify(play));
@@ -687,7 +698,9 @@
     view.append(h('div', { class: 'watch' },
       h('div', { class: 'watch-head' },
         h('h1', {}, play.name),
-        h('a', { class: 'btn', href: '#/plays/' + id }, '✕ Close')),
+        h('div', { class: 'row gap' },
+          h('button', { class: 'btn', onclick: () => { player.destroy(); CS.videoDialog(play); } }, 'Save video'),
+          h('a', { class: 'btn', href: '#/plays/' + id }, '✕ Close'))),
       player,
       play.notes ? h('p', { class: 'watch-notes pre' }, play.notes) : ''));
   }
