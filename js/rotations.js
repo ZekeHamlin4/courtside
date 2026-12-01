@@ -314,7 +314,7 @@
           h('button', { class: 'btn', onclick: () => adjust(-10000) }, '−10s'))),
       banner,
       h('h3', {}, 'On court'),
-      h('p', { class: 'muted small' }, 'Tap a player on the court, then a player on the bench, to swap them. Green = fresh, yellow = getting tired, red = needs a rest.'),
+      h('p', { class: 'muted small' }, 'Tap a player on the court, then a player on the bench, to swap them. Blue = fresh, yellow = getting tired, red = needs a rest.'),
       onWrap,
       h('h3', {}, 'Bench'),
       benchWrap);

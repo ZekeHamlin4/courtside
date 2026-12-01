@@ -23,7 +23,7 @@
     }
     g.append(
       s('circle', { r: 19, fill: mono ? 'none' : '#fff', stroke: mono || '#9fd5ff', 'stroke-width': 3 }),
-      s('text', { 'text-anchor': 'middle', 'dominant-baseline': 'central', y: 1, fill: mono || '#003333', 'font-size': 30, 'font-weight': 700,
+      s('text', { 'text-anchor': 'middle', 'dominant-baseline': 'central', y: 1, fill: mono || '#0b2a55', 'font-size': 30, 'font-weight': 700,
         'font-family': 'Georgia, "Times New Roman", serif' }, 'O'));
     return g;
   };
@@ -46,13 +46,9 @@
     }
     // soft gym-light sheen without gradients (no ids needed)
     g.append(s('ellipse', { cx: 250, cy: 250, rx: 260, ry: 200, fill: 'rgba(255,245,225,0.16)' }));
-    // big floor logo, painted faintly into the wood
-    const floorLogo = CS.logoGroup(250, 318, 118, '#5a3a1a');
-    floorLogo.setAttribute('opacity', '0.13');
-    g.append(floorLogo);
     g.append(
       // painted key
-      s('rect', { x: 170, y: 0, width: 160, height: 190, fill: 'var(--court-paint, #003333)', opacity: 0.92 }),
+      s('rect', { x: 170, y: 0, width: 160, height: 190, fill: 'var(--court-paint, #0d3b7a)', opacity: 0.94 }),
       s('rect', { x: 170, y: 0, width: 160, height: 190, ...line }),
       // lane hash marks
       ...[70, 100, 130, 160].flatMap((y) => [
@@ -67,9 +63,8 @@
       // restricted area
       s('path', { d: 'M210 52.5 A40 40 0 0 0 290 52.5', ...line, 'stroke-width': 2 }),
       // center circle with painted logo disc
-      s('path', { d: 'M190 470 A60 60 0 0 1 310 470 Z', fill: 'var(--court-paint, #003333)', opacity: 0.92 }),
+      s('path', { d: 'M190 470 A60 60 0 0 1 310 470 Z', fill: 'var(--court-paint, #0d3b7a)', opacity: 0.94 }),
       s('path', { d: 'M190 470 A60 60 0 0 1 310 470', ...line }),
-      CS.logoGroup(250, 439, 29),
       // sidelines
       s('rect', { x: 1.5, y: 1.5, width: W - 3, height: H - 3, ...line, 'stroke-width': 4 }),
       // backboard, rim and net
@@ -78,6 +73,8 @@
       s('circle', { cx: HOOP.x, cy: HOOP.y + 1.5, r: 8, fill: 'rgba(0,0,0,0.18)' }),
       s('circle', { cx: HOOP.x, cy: HOOP.y, r: 7.5, fill: 'rgba(255,255,255,0.35)', stroke: '#ff5a1f', 'stroke-width': 3 })
     );
+    // team logo painted in the key, below the basket (on top of the lane lines)
+    g.append(CS.logoGroup(250, 124, 42));
     courtTemplate = g;
     return g.cloneNode(true);
   }
@@ -159,7 +156,7 @@
     g.append(s('ellipse', { cx: 1.5, cy: 5, rx: 15, ry: 13, fill: 'rgba(40,20,5,0.28)' }));
     if (p.team === 'o') {
       g.append(
-        s('circle', { r: 16, fill: 'var(--court-jersey, #003333)', stroke: '#fff', 'stroke-width': 2.5 }),
+        s('circle', { r: 16, fill: 'var(--court-jersey, #0b2a55)', stroke: '#fff', 'stroke-width': 2.5 }),
         s('path', { d: 'M-11 -6 A13 13 0 0 1 6 -12', fill: 'none', stroke: 'rgba(255,255,255,0.28)', 'stroke-width': 3, 'stroke-linecap': 'round' }),
         s('text', { 'text-anchor': 'middle', 'dominant-baseline': 'central', y: 1, fill: '#fff', 'font-size': 18, 'font-weight': 700, 'font-family': 'var(--font-display)' }, p.label)
       );
