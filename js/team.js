@@ -10,7 +10,7 @@
   }
 
   function head(view, active) {
-    view.append(h('div', { class: 'page-head' }, h('h1', {}, CS.state.teamName || 'Team'), tabs(active)));
+    view.append(h('div', { class: 'page-head' }, h('div', {}, h('h1', {}, CS.state.teamName || 'Team'), h('p', { class: 'sub' }, 'Roster, schedule and who showed up.')), tabs(active)));
   }
 
   /* ---------- roster ---------- */
@@ -19,7 +19,7 @@
     const list = h('div', { class: 'list' });
     const draw = () => {
       list.replaceChildren();
-      if (!CS.state.roster.length) list.append(h('p', { class: 'empty' }, 'Add your players to use them in rotations and attendance.'));
+      if (!CS.state.roster.length) list.append(CS.emptyState('No players yet', 'Add your roster to use it in rotations, the calendar and attendance.'));
       [...CS.state.roster]
         .sort((a, b) => (Number(a.number) || 999) - (Number(b.number) || 999) || a.name.localeCompare(b.name))
         .forEach((p) => list.append(h('div', { class: 'list-item' },
@@ -64,7 +64,7 @@
     const loc = h('input', { placeholder: 'Location', 'aria-label': 'Location' });
 
     const item = (e) => h('a', { class: 'list-item', href: '#/team/event/' + e.id },
-      h('div', { class: 'date-badge ' + e.type }, h('div', {}, CS.fmtDate(e.date))),
+      dateBadge(e),
       h('div', { class: 'grow' }, h('div', { class: 'card-title' }, e.title || TYPES[e.type]),
         h('div', { class: 'muted small' }, [TYPES[e.type], e.time && CS.fmtTime(e.time), e.location].filter(Boolean).join(' · '))),
       h('span', { class: 'muted small' }, countGoing(e)));
@@ -81,6 +81,14 @@
       h('div', { class: 'list' }, upcoming.length ? upcoming.map(item) : h('p', { class: 'empty' }, 'Nothing scheduled.')),
       past.length ? h('h3', {}, 'Past') : '',
       h('div', { class: 'list' }, past.map(item)));
+  }
+
+  function dateBadge(e) {
+    const d = new Date(e.date + 'T12:00:00');
+    return h('div', { class: 'date-badge ' + e.type },
+      h('span', { class: 'db-mon' }, d.toLocaleDateString(undefined, { month: 'short' })),
+      h('span', { class: 'db-day' }, String(d.getDate())),
+      h('span', { class: 'db-wd' }, d.toLocaleDateString(undefined, { weekday: 'short' })));
   }
 
   function countGoing(e) {

@@ -8,14 +8,14 @@
   function listView(view) {
     const list = h('div', { class: 'list' });
     const items = [...CS.state.practices].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-    if (!items.length) list.append(h('p', { class: 'empty' }, 'No practice plans yet.'));
+    if (!items.length) list.append(CS.emptyState('No practices planned', 'Build a practice from timed blocks, then run it with a timer on the court.'));
     items.forEach((p) =>
       list.append(h('a', { class: 'list-item', href: '#/practice/' + p.id },
         h('div', {}, h('div', { class: 'card-title' }, p.title),
           h('div', { class: 'muted small' }, [p.date && CS.fmtDate(p.date), p.start && CS.fmtTime(p.start), totalMin(p) + ' min', p.items.length + ' blocks'].filter(Boolean).join(' · '))))));
     view.append(
       h('div', { class: 'page-head' },
-        h('h1', {}, 'Practice Plans'),
+        h('div', {}, h('h1', {}, 'Practice'), h('p', { class: 'sub' }, 'Plan the session, then run it block by block.')),
         h('button', { class: 'btn primary', onclick: () => {
           const p = { id: uid(), title: 'Practice', date: CS.today(), start: '17:00', items: [
             { id: uid(), title: 'Warm-up', minutes: 10, notes: '' },

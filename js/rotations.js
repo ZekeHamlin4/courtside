@@ -44,7 +44,7 @@
   function listView(view) {
     const list = h('div', { class: 'list' });
     const items = [...CS.state.rotations].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-    if (!items.length) list.append(h('p', { class: 'empty' }, 'No game plans yet. Make one to plan who plays when.'));
+    if (!items.length) list.append(CS.emptyState('No game plans yet', 'Plan who plays when, split minutes fairly, then run subs live from the bench.'));
     items.forEach((r) =>
       list.append(h('a', { class: 'list-item', href: '#/rotations/' + r.id },
         h('div', {}, h('div', { class: 'card-title' }, r.name), h('div', { class: 'muted small' },
@@ -52,7 +52,7 @@
         r.live && h('span', { class: 'pill' }, 'Game in progress'))));
     view.append(
       h('div', { class: 'page-head' },
-        h('h1', {}, 'Rotations'),
+        h('div', {}, h('h1', {}, 'Rotations'), h('p', { class: 'sub' }, 'Fair minutes, planned before tip-off.')),
         h('button', { class: 'btn primary', onclick: () => {
           const r = { id: uid(), name: 'New game', date: CS.today(), periods: 4, periodMin: 8, splits: 2, onCourt: 5,
             players: CS.state.roster.map((p) => p.id), grid: {}, live: null };
@@ -62,7 +62,6 @@
           CS.save();
           location.hash = '#/rotations/' + r.id;
         } }, '+ New game plan')),
-      h('p', { class: 'muted' }, 'Plan your substitutions before the game, then run them live from the bench.'),
       list);
   }
 
@@ -237,7 +236,8 @@
       } },
         h('div', { class: 'tile-name' }, CS.playerName(pid)),
         h('div', { class: 'tile-sub' }, 'Played ' + CS.fmtClock(L.played[pid] || 0)),
-        h('div', { class: 'tile-sub' }, (onCourt ? 'On for ' : 'Resting ') + CS.fmtClock(st)));
+        h('div', { class: 'tile-sub' }, (onCourt ? 'On for ' : 'Resting ') + CS.fmtClock(st)),
+        onCourt ? h('div', { class: 'tile-bar' }, h('i', { style: { width: Math.min(100, (st / (segMs * 2)) * 100) + '%' } })) : null);
     }
 
     function draw() {

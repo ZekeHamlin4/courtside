@@ -6,26 +6,54 @@
   const HOOP = { x: 250, y: 52.5 };
   CS.COURT = { W, H, HOOP };
 
+  /* Court drawing is built once and cloned for every frame. */
+  let courtTemplate = null;
   function courtLines() {
-    const line = { fill: 'none', stroke: '#fff', 'stroke-width': 2.5 };
-    return s('g', { class: 'court' },
-      s('rect', { x: 0, y: 0, width: W, height: H, fill: '#e3b77a' }),
-      s('rect', { x: 1.5, y: 1.5, width: W - 3, height: H - 3, ...line }),
-      // paint
-      s('rect', { x: 170, y: 0, width: 160, height: 190, fill: '#cf8e4a', stroke: '#fff', 'stroke-width': 2.5 }),
+    if (courtTemplate) return courtTemplate.cloneNode(true);
+    const LINE = '#fbf6ee';
+    const line = { fill: 'none', stroke: LINE, 'stroke-width': 3, 'stroke-linecap': 'round' };
+    const g = s('g', { class: 'court' });
+    // maple boards: narrow vertical planks with slightly different tones and staggered seams
+    const tones = ['#e2b47c', '#dcab72', '#e6ba84', '#d9a76c', '#e0b079', '#dfae75'];
+    for (let i = 0; i < 25; i++) {
+      const x = i * 20;
+      g.append(s('rect', { x, y: 0, width: 20, height: H, fill: tones[(i * 7) % tones.length] }));
+      const seam = 60 + ((i * 137) % 300);
+      g.append(s('line', { x1: x + 0.5, y1: seam, x2: x + 19.5, y2: seam, stroke: 'rgba(90,50,15,0.12)', 'stroke-width': 1 }));
+      g.append(s('line', { x1: x, y1: 0, x2: x, y2: H, stroke: 'rgba(90,50,15,0.10)', 'stroke-width': 1 }));
+    }
+    // soft gym-light sheen without gradients (no ids needed)
+    g.append(s('ellipse', { cx: 250, cy: 250, rx: 260, ry: 200, fill: 'rgba(255,245,225,0.16)' }));
+    g.append(
+      // painted key
+      s('rect', { x: 170, y: 0, width: 160, height: 190, fill: 'var(--court-paint, #1f3b63)', opacity: 0.92 }),
+      s('rect', { x: 170, y: 0, width: 160, height: 190, ...line }),
+      // lane hash marks
+      ...[70, 100, 130, 160].flatMap((y) => [
+        s('line', { x1: 160, y1: y, x2: 170, y2: y, stroke: LINE, 'stroke-width': 3 }),
+        s('line', { x1: 330, y1: y, x2: 340, y2: y, stroke: LINE, 'stroke-width': 3 }),
+      ]),
       // free-throw circle (top half solid, bottom half dashed)
       s('path', { d: 'M190 190 A60 60 0 0 0 310 190', ...line }),
-      s('path', { d: 'M190 190 A60 60 0 0 1 310 190', ...line, 'stroke-dasharray': '8 8' }),
+      s('path', { d: 'M190 190 A60 60 0 0 1 310 190', ...line, 'stroke-dasharray': '10 9' }),
       // three-point line
       s('path', { d: 'M30 0 L30 142 A237.5 237.5 0 0 0 470 142 L470 0', ...line }),
       // restricted area
-      s('path', { d: 'M210 52.5 A40 40 0 0 0 290 52.5', ...line }),
-      // backboard and rim
-      s('line', { x1: 220, y1: 40, x2: 280, y2: 40, stroke: '#fff', 'stroke-width': 4 }),
-      s('circle', { cx: HOOP.x, cy: HOOP.y, r: 7.5, fill: 'none', stroke: '#e4572e', 'stroke-width': 3 }),
-      // half-court circle
-      s('path', { d: 'M190 470 A60 60 0 0 1 310 470', ...line })
+      s('path', { d: 'M210 52.5 A40 40 0 0 0 290 52.5', ...line, 'stroke-width': 2 }),
+      // center circle with painted logo disc
+      s('path', { d: 'M190 470 A60 60 0 0 1 310 470 Z', fill: 'var(--court-paint, #1f3b63)', opacity: 0.92 }),
+      s('path', { d: 'M190 470 A60 60 0 0 1 310 470', ...line }),
+      s('path', { d: 'M226 470 A24 24 0 0 1 274 470', fill: 'none', stroke: '#ff7a1a', 'stroke-width': 4 }),
+      // sidelines
+      s('rect', { x: 1.5, y: 1.5, width: W - 3, height: H - 3, ...line, 'stroke-width': 4 }),
+      // backboard, rim and net
+      s('line', { x1: 220, y1: 40, x2: 280, y2: 40, stroke: '#fff', 'stroke-width': 5, 'stroke-linecap': 'round' }),
+      s('line', { x1: 250, y1: 40, x2: 250, y2: 45, stroke: '#fff', 'stroke-width': 3 }),
+      s('circle', { cx: HOOP.x, cy: HOOP.y + 1.5, r: 8, fill: 'rgba(0,0,0,0.18)' }),
+      s('circle', { cx: HOOP.x, cy: HOOP.y, r: 7.5, fill: 'rgba(255,255,255,0.35)', stroke: '#ff5a1f', 'stroke-width': 3 })
     );
+    courtTemplate = g;
+    return g.cloneNode(true);
   }
 
   const shorten = (a, b, d0, d1) => {
@@ -52,7 +80,7 @@
 
   /* Draw one action as an arrow. start = positions at the start of the step, end = positions at the end. */
   function drawAction(a, start, end, opts = {}) {
-    const color = opts.color || '#1d2a44';
+    const color = opts.color || '#16181d';
     const g = s('g', { class: 'action', opacity: opts.opacity ?? 1 });
     if (a.type === 'pass') {
       const from = start[a.from], to = end[a.to] || start[a.to];
@@ -101,19 +129,29 @@
 
   function drawPlayer(p, pos, opts = {}) {
     const g = s('g', { class: 'player' + (opts.selected ? ' selected' : ''), 'data-id': p.id, transform: `translate(${pos.x},${pos.y})` });
+    if (opts.selected) g.append(s('circle', { r: 22, fill: 'rgba(255,200,40,0.35)', stroke: '#ffc928', 'stroke-width': 2.5 }));
+    g.append(s('ellipse', { cx: 1.5, cy: 5, rx: 15, ry: 13, fill: 'rgba(40,20,5,0.28)' }));
     if (p.team === 'o') {
       g.append(
-        s('circle', { r: 15, fill: '#1d2a44', stroke: opts.selected ? '#ffd23f' : '#fff', 'stroke-width': opts.selected ? 4 : 2 }),
-        s('text', { 'text-anchor': 'middle', 'dominant-baseline': 'central', fill: '#fff', 'font-size': 16, 'font-weight': 700 }, p.label)
+        s('circle', { r: 16, fill: 'var(--court-jersey, #14223b)', stroke: '#fff', 'stroke-width': 2.5 }),
+        s('path', { d: 'M-11 -6 A13 13 0 0 1 6 -12', fill: 'none', stroke: 'rgba(255,255,255,0.28)', 'stroke-width': 3, 'stroke-linecap': 'round' }),
+        s('text', { 'text-anchor': 'middle', 'dominant-baseline': 'central', y: 1, fill: '#fff', 'font-size': 18, 'font-weight': 700, 'font-family': 'var(--font-display)' }, p.label)
       );
     } else {
       g.append(
-        s('circle', { r: 15, fill: 'rgba(255,255,255,0.01)', stroke: opts.selected ? '#ffd23f' : 'none', 'stroke-width': 3 }),
-        s('text', { 'text-anchor': 'middle', 'dominant-baseline': 'central', fill: '#b3261e', 'font-size': 20, 'font-weight': 800 }, 'X'),
-        s('text', { x: 9, y: 11, 'text-anchor': 'middle', fill: '#b3261e', 'font-size': 10, 'font-weight': 700 }, p.label)
+        s('circle', { r: 16, fill: 'rgba(255,255,255,0.92)', stroke: '#c62a2a', 'stroke-width': 2.5 }),
+        s('path', { d: 'M-6 -6 L6 6 M6 -6 L-6 6', stroke: '#c62a2a', 'stroke-width': 3.5, 'stroke-linecap': 'round' }),
+        s('text', { x: 12, y: -11, 'text-anchor': 'middle', 'dominant-baseline': 'central', fill: '#fff', stroke: '#c62a2a', 'stroke-width': 3, 'paint-order': 'stroke', 'font-size': 11, 'font-weight': 800, 'font-family': 'var(--font-display)' }, p.label)
       );
     }
     return g;
+  }
+
+  function drawBall(pos) {
+    return s('g', { transform: `translate(${pos.x},${pos.y})`, 'pointer-events': 'none' },
+      s('circle', { r: 8, cy: 2, fill: 'rgba(40,20,5,0.3)' }),
+      s('circle', { r: 8, fill: '#f47a20', stroke: '#5a2a08', 'stroke-width': 1.4 }),
+      s('path', { d: 'M-8 0 H8 M0 -8 V8 M-5.5 -5.8 Q-1.5 0 -5.5 5.8 M5.5 -5.8 Q1.5 0 5.5 5.8', fill: 'none', stroke: '#5a2a08', 'stroke-width': 1 }));
   }
 
   /* scene = { pos, ballPos, actions, start, end, handles } */
@@ -124,20 +162,20 @@
     if (scene.actions && scene.start) {
       const g = s('g');
       scene.actions.forEach((a) => g.append(drawAction(a, scene.start, scene.end || scene.start, scene.actionOpts)));
-      if (scene.preview) g.append(drawAction(scene.preview, scene.start, scene.end || scene.start, { color: '#e4572e' }));
+      if (scene.preview) g.append(drawAction(scene.preview, scene.start, scene.end || scene.start, { color: '#ff5a1f' }));
       svg.append(g);
     }
     if (scene.handles) {
       scene.actions.forEach((a, i) => {
         if (a.type === 'pass') return;
-        svg.append(s('circle', { class: 'handle', 'data-handle': i, cx: a.x, cy: a.y, r: 9, fill: 'rgba(228,87,46,0.25)', stroke: '#e4572e', 'stroke-width': 2 }));
+        svg.append(s('circle', { class: 'handle', 'data-handle': i, cx: a.x, cy: a.y, r: 9, fill: 'rgba(255,90,31,0.25)', stroke: '#ff5a1f', 'stroke-width': 2 }));
       });
     }
     const pg = s('g');
     players.forEach((p) => pg.append(drawPlayer(p, scene.pos[p.id], { selected: scene.selected === p.id })));
     svg.append(pg);
     if (scene.ballPos) {
-      svg.append(s('circle', { cx: scene.ballPos.x, cy: scene.ballPos.y, r: 7.5, fill: '#f28c28', stroke: '#5a2e0c', 'stroke-width': 1.5, 'pointer-events': 'none' }));
+      svg.append(drawBall(scene.ballPos));
     }
   };
 

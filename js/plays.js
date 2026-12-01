@@ -43,7 +43,7 @@
 
   const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
   const lerp = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
-  const ballOffset = (p) => ({ x: p.x + 11, y: p.y - 11 });
+  const ballOffset = (p) => ({ x: p.x + 13, y: p.y - 13 });
 
   /* frame at time t (0..1) inside step idx */
   CS.frameAt = (play, idx, t) => {
@@ -165,7 +165,10 @@
       const items = CS.state.plays
         .filter((p) => (filter === 'all' || p.kind === filter) && p.name.toLowerCase().includes(q.toLowerCase()))
         .sort((a, b) => b.updated - a.updated);
-      if (!items.length) grid.append(h('p', { class: 'empty' }, CS.state.plays.length ? 'Nothing matches.' : 'No plays yet. Make your first one!'));
+      if (!items.length) grid.append(CS.state.plays.length
+        ? h('p', { class: 'empty' }, 'Nothing matches.')
+        : CS.emptyState('Your playbook is empty', 'Draw your first play: drag players, add cuts and passes, then watch it run.',
+          h('button', { class: 'btn primary', onclick: () => create('play') }, '+ Draw a play')));
       items.forEach((p) => {
         const svg = CS.newCourtSvg('thumb');
         CS.drawStep(svg, p, 0);
@@ -191,7 +194,7 @@
         } }, l)));
     view.append(
       h('div', { class: 'page-head' },
-        h('h1', {}, 'Plays & Drills'),
+        h('div', {}, h('h1', {}, 'Plays & Drills'), h('p', { class: 'sub' }, 'Draw it, animate it, send it to the team.')),
         h('div', { class: 'row gap' },
           h('button', { class: 'btn primary', onclick: () => create('play') }, '+ New play'),
           h('button', { class: 'btn', onclick: () => create('drill') }, '+ New drill'))),
