@@ -213,6 +213,12 @@
     svg.replaceChildren();
     svg.append(courtLines(full));
     const players = CS.activePlayers(play);
+    if (scene.ghosts && scene.ghosts.length) {
+      // earlier steps, faint, so the whole play can be seen taking shape
+      const g = s('g', { class: 'ghosts', opacity: 0.28 });
+      scene.ghosts.forEach((gh) => gh.actions.forEach((a) => g.append(drawAction(a, gh.start, gh.end))));
+      svg.append(g);
+    }
     if (scene.actions && scene.start) {
       const g = s('g');
       scene.actions.forEach((a) => g.append(drawAction(a, scene.start, scene.end || scene.start, scene.actionOpts)));

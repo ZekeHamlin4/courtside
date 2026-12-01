@@ -399,3 +399,62 @@ a.list-item:hover { transform: translateX(3px); box-shadow: var(--shadow-lift); 
   .court-svg { box-shadow: none !important; }
   input, select, textarea { border: 0; padding: 0; background: transparent; }
 }
+
+/* ---------- easier drawing & watching ---------- */
+.court-bar { display: flex; justify-content: center; gap: 8px; margin: 14px auto 0; max-width: 640px; }
+.court-bar .btn { flex: 1; max-width: 200px; }
+.court-bar .btn.primary { flex: 1.3; }
+.btn.primary-soft { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-d); }
+@media (prefers-color-scheme: dark) { .btn.primary-soft { color: var(--sky); } }
+.step-btn.playing { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+/* "More" menu */
+.menu { position: relative; }
+.menu > summary { list-style: none; }
+.menu > summary::-webkit-details-marker { display: none; }
+.menu-list {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; min-width: 210px;
+  background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow-lift);
+  padding: 6px; display: flex; flex-direction: column;
+}
+.menu-item { display: flex; align-items: center; min-height: 44px; padding: 8px 12px; border: 0; background: none; border-radius: 10px; font: inherit; font-weight: 600; color: var(--text); text-decoration: none; text-align: left; cursor: pointer; }
+.menu-item:hover { background: var(--bg-2); }
+.menu-item.danger { color: var(--red); }
+
+/* player (watch mode, shared links, practice) */
+.player-info { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.step-label { font-family: var(--font-display); font-weight: 700; font-size: 1.25rem; }
+.step-dots { display: flex; gap: 6px; flex-wrap: wrap; }
+.dot { width: 14px; height: 14px; padding: 0; border-radius: 50%; border: 2px solid var(--line-strong); background: transparent; cursor: pointer; }
+.dot.done { background: var(--sky); border-color: var(--sky); }
+.dot.on { background: var(--accent); border-color: var(--accent); transform: scale(1.2); }
+.step-note { text-align: left; min-height: 1.5em; font-size: 1.1rem; }
+.player-controls { display: flex; justify-content: center; align-items: center; gap: 8px; flex-wrap: wrap; }
+.player-controls .play-btn { min-width: 140px; min-height: 52px; font-size: 1.1rem; }
+.player-controls .btn:not(.ghost):not(.primary) { min-width: 56px; font-size: 1.1rem; }
+.btn.ghost.on { background: var(--accent-soft); color: var(--accent-d); }
+.btn.ghost.speed { font-family: var(--font-display); font-weight: 700; font-size: 1.1rem; min-width: 52px; }
+
+/* full-screen watch mode */
+body.watching .topbar, body.watching #nav { display: none; }
+body.watching main { max-width: none; padding: 0; }
+.watch {
+  min-height: 100vh; min-height: 100dvh; background: radial-gradient(120% 80% at 50% 0%, #123f78 0%, #051427 70%);
+  color: #fff; padding: max(14px, env(safe-area-inset-top)) 16px max(18px, env(safe-area-inset-bottom));
+  display: flex; flex-direction: column; gap: 12px;
+}
+.watch-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; max-width: 900px; width: 100%; margin: 0 auto; }
+.watch-head h1 { font-size: clamp(1.5rem, 5vw, 2.4rem); color: #fff; }
+.watch .btn:not(.primary) { background: rgba(255,255,255,0.08); color: #fff; border-color: rgba(255,255,255,0.18); }
+.watch .btn.ghost.on { background: rgba(102,204,255,0.25); color: #fff; }
+.watch .step-label, .watch .step-note { color: #fff; }
+.watch .dot { border-color: rgba(255,255,255,0.35); }
+.watch-notes { max-width: 900px; margin: 0 auto; color: #cfe3ff; width: 100%; }
+.play-player.big { max-width: 900px; width: 100%; }
+.play-player.big > .court-svg {
+  width: auto; max-width: calc(100% - 16px); height: calc(100dvh - 290px); min-height: 280px; margin: 8px auto;
+}
+@media (max-width: 600px) {
+  .play-player.big > .court-svg { height: auto; width: calc(100% - 16px); max-height: calc(100dvh - 270px); }
+  .court-bar .btn { padding: 8px 10px; }
+}
