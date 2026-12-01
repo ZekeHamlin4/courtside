@@ -258,9 +258,9 @@
       toolBar.replaceChildren();
       if (sel === 'setup') {
         hint.textContent = 'Drag players to their starting spots. Tap a player to give them the ball. Then tap Step 1 to draw cuts and passes.';
-        toolBar.append(h('label', { class: 'check' },
+        toolBar.append(courtPicker(), h('label', { class: 'check' },
           h('input', { type: 'checkbox', checked: play.defense, onchange: (e) => { play.defense = e.target.checked; touch(); redraw(); } }),
-          ' Show defense'));
+          ' Show defense'), lineupPicker());
         noteWrap.style.display = 'none';
         return;
       }
@@ -281,6 +281,66 @@
         } }, 'Delete step')]));
     }
 
+    /* Start tab: half court or full court */
+    function courtPicker() {
+      const setCourt = (kind) => {
+        if ((play.court || 'half') === kind) return;
+        if (kind === 'half') {
+          const H = CS.COURT.H;
+          const off = play.players.some((p) => p.y > H - 8) || play.phases.some((ph) => ph.actions.some((a) => a.y > H - 8));
+          if (off && !CS.confirm('Some players or moves are in the other half. Switching to half court moves them to the half-court line. Continue?')) return;
+          play.players.forEach((p) => (p.y = Math.min(p.y, H - 16)));
+          play.phases.forEach((ph) => ph.actions.forEach((a) => { if (a.y != null) a.y = Math.min(a.y, H - 16); }));
+        }
+        play.court = kind;
+        touch();
+        drawTools();
+        redraw();
+      };
+      return h('div', { class: 'seg', role: 'group', 'aria-label': 'Court' },
+        h('button', { class: 'seg-btn' + (CS.isFull(play) ? '' : ' on'), onclick: () => setCourt('half') }, 'Half court'),
+        h('button', { class: 'seg-btn' + (CS.isFull(play) ? ' on' : ''), onclick: () => setCourt('full') }, 'Full court'));
+    }
+
+    /* Start tab: put real players (number + name) on spots 1-5 */
+    function lineupPicker() {
+      const roster = CS.state.roster;
+      const named = play.players.filter((p) => p.team === 'o' && p.rosterId).length;
+      const wrap = h('details', { class: 'lineup', open: lineupOpen, ontoggle: (e) => (lineupOpen = e.target.open) },
+        h('summary', { class: 'lineup-title' }, 'Who\'s on the jerseys', h('span', { class: 'muted small' }, named ? ' · ' + named + ' of 5 set' : ' · tap to pick players')));
+      if (!roster.length) {
+        wrap.append(h('p', { class: 'muted small' }, 'Add players on the ', h('a', { href: '#/team/roster' }, 'Team page'), ' to put their numbers and names on the jerseys.'));
+        return wrap;
+      }
+      const spots = play.players.filter((p) => p.team === 'o');
+      const row = h('div', { class: 'lineup-row' });
+      spots.forEach((p) => {
+        const taken = new Set(spots.filter((q) => q !== p && q.rosterId).map((q) => q.rosterId));
+        row.append(h('label', { class: 'lineup-spot' },
+          h('span', { class: 'lineup-num' }, p.label),
+          h('select', { 'aria-label': 'Player for spot ' + p.label, onchange: (e) => {
+            const r = roster.find((x) => x.id === e.target.value);
+            if (r) { p.rosterId = r.id; p.num = r.number; p.name = r.name; }
+            else { delete p.rosterId; delete p.num; delete p.name; }
+            lineupOpen = true; // keep the list open while picking
+            touch();
+            redraw();
+            drawTools();
+          } },
+            h('option', { value: '' }, 'Spot ' + p.label),
+            ...roster.map((r) => h('option', { value: r.id, selected: p.rosterId === r.id, disabled: taken.has(r.id) }, CS.playerLabel(r))))));
+      });
+      wrap.append(row);
+      return wrap;
+    }
+
+    // keep jerseys in step with roster edits (renamed players, new numbers)
+    play.players.forEach((p) => {
+      if (!p.rosterId) return;
+      const r = CS.state.roster.find((x) => x.id === p.rosterId);
+      if (r) { p.num = r.number; p.name = r.name; }
+    });
+
     function select(v) {
       sel = v;
       halt();
@@ -291,6 +351,7 @@
 
     /* pointer interaction: drag a player, or tap a player then tap where they go */
     let pending = null; // player picked by a tap, waiting for the second tap
+    let lineupOpen = false;
 
     const playerAt = (pt, positions, except) => {
       let best = null, bd = 34;

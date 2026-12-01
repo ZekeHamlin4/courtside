@@ -5,6 +5,9 @@
   const W = 500, H = 470;
   const HOOP = { x: 250, y: 52.5 };
   CS.COURT = { W, H, HOOP };
+  /* Full court = the normal half court on top, plus the same half turned around below it (y 470-940). */
+  CS.isFull = (play) => play && play.court === 'full';
+  CS.courtHeight = (play) => (CS.isFull(play) ? H * 2 : H);
 
   /* Team logo: eight-point compass star with an "O" in the middle, drawn as vectors.
      Centered on (cx, cy); r is the length of the long points. */
@@ -29,8 +32,17 @@
   };
 
   /* Court drawing is built once and cloned for every frame. */
-  let courtTemplate = null;
-  function courtLines() {
+  let courtTemplate = null, fullTemplate = null;
+  function courtLines(full) {
+    if (full) {
+      if (!fullTemplate) {
+        const half = courtLines(false);
+        const other = courtLines(false);
+        other.setAttribute('transform', `translate(${W},${H * 2}) rotate(180)`);
+        fullTemplate = s('g', { class: 'court full' }, half, other);
+      }
+      return fullTemplate.cloneNode(true);
+    }
     if (courtTemplate) return courtTemplate.cloneNode(true);
     const LINE = '#fbf6ee';
     const line = { fill: 'none', stroke: LINE, 'stroke-width': 3, 'stroke-linecap': 'round' };
@@ -150,6 +162,10 @@
     return g;
   }
 
+  /* what goes on the jersey: the player's real number if one is picked, otherwise the spot number */
+  const jersey = (p) => (p.num !== undefined && p.num !== null && String(p.num).trim() !== '' ? String(p.num).trim().slice(0, 3) : p.label);
+  const shortName = (n) => { const first = String(n).trim().split(/\s+/)[0]; return first.length > 10 ? first.slice(0, 9) + '…' : first; };
+
   function drawPlayer(p, pos, opts = {}) {
     const g = s('g', { class: 'player' + (opts.selected ? ' selected' : ''), 'data-id': p.id, transform: `translate(${pos.x},${pos.y})` });
     if (opts.selected) g.append(s('circle', { r: 22, fill: 'rgba(255,200,40,0.35)', stroke: '#ffc928', 'stroke-width': 2.5 }));
@@ -158,8 +174,16 @@
       g.append(
         s('circle', { r: 16, fill: 'var(--court-jersey, #0b2a55)', stroke: '#fff', 'stroke-width': 2.5 }),
         s('path', { d: 'M-11 -6 A13 13 0 0 1 6 -12', fill: 'none', stroke: 'rgba(255,255,255,0.28)', 'stroke-width': 3, 'stroke-linecap': 'round' }),
-        s('text', { 'text-anchor': 'middle', 'dominant-baseline': 'central', y: 1, fill: '#fff', 'font-size': 18, 'font-weight': 700, 'font-family': 'var(--font-display)' }, p.label)
+        s('text', { 'text-anchor': 'middle', 'dominant-baseline': 'central', y: 1, fill: '#fff', 'font-weight': 700, 'font-family': 'var(--font-display)',
+          'font-size': String(jersey(p)).length > 2 ? 13 : 18 }, jersey(p))
       );
+      if (p.name) {
+        const name = shortName(p.name);
+        const w = name.length * 6.4 + 12;
+        g.append(s('g', { class: 'name-tag' },
+          s('rect', { x: -w / 2, y: 19, width: w, height: 16, rx: 8, fill: 'var(--court-jersey, #0b2a55)', stroke: '#fff', 'stroke-width': 1.2 }),
+          s('text', { y: 27.5, 'text-anchor': 'middle', 'dominant-baseline': 'central', fill: '#fff', 'font-size': 11.5, 'font-weight': 700, 'font-family': 'var(--font-display)' }, name)));
+      }
     } else {
       g.append(
         s('circle', { r: 16, fill: 'rgba(255,255,255,0.92)', stroke: '#c62a2a', 'stroke-width': 2.5 }),
@@ -179,8 +203,15 @@
 
   /* scene = { pos, ballPos, actions, start, end, handles } */
   CS.drawScene = (svg, play, scene) => {
+    const full = CS.isFull(play);
+    const vb = `0 0 ${W} ${full ? H * 2 : H}`;
+    if (svg.getAttribute('viewBox') !== vb) {
+      svg.setAttribute('viewBox', vb);
+      svg.classList.toggle('full', full);
+      svg.setAttribute('aria-label', full ? 'Basketball full court' : 'Basketball half court');
+    }
     svg.replaceChildren();
-    svg.append(courtLines());
+    svg.append(courtLines(full));
     const players = CS.activePlayers(play);
     if (scene.actions && scene.start) {
       const g = s('g');
@@ -210,6 +241,7 @@
     pt.x = evt.clientX;
     pt.y = evt.clientY;
     const p = pt.matrixTransform(svg.getScreenCTM().inverse());
-    return { x: Math.max(8, Math.min(W - 8, p.x)), y: Math.max(8, Math.min(H - 8, p.y)) };
+    const height = svg.viewBox.baseVal.height || H;
+    return { x: Math.max(8, Math.min(W - 8, p.x)), y: Math.max(8, Math.min(height - 8, p.y)) };
   };
 })();
